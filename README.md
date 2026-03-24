@@ -9,6 +9,33 @@
 - `./llm.sh start`
 - открыть браузер и работать локально
 
+## Запуск у себя на устройстве
+
+Самый короткий путь для нового пользователя:
+
+```bash
+git clone <repo-url>
+cd gigachat-localhost
+./bootstrap.sh bootstrap
+./llm.sh start
+./llm.sh open
+```
+
+Если нужно только быстро проверить, что все работает:
+
+```bash
+./llm.sh status
+./llm.sh health
+./llm.sh test "Проверка локального запуска"
+python3 client.py "Сделай короткий ответ по-русски"
+```
+
+Остановка:
+
+```bash
+./llm.sh stop
+```
+
 Проект опирается на официальный upstream:
 
 - `https://github.com/salute-developers/gigachat3`
@@ -34,9 +61,17 @@
 | Квант по умолчанию | `Q6_K` |
 | Runtime | `llamafile v0.10.0` |
 | Платформа | `macOS Apple Silicon` |
-| UI | встроенный web UI `llamafile` |
+| UI | локальный proxy UI |
 | API | OpenAI-compatible `/v1` |
 | Целевой профиль | практичный локальный режим около `16 GB RAM` |
+
+## Системные требования
+
+- macOS на Apple Silicon
+- желательно `16 GB RAM` или больше
+- `curl`
+- `python3`
+- доступ в интернет для первого скачивания `llamafile` и модели
 
 ## Текущий статус
 
@@ -74,7 +109,8 @@
 ## Быстрый старт
 
 ```bash
-cd ~/ai/gigachat-localhost
+git clone <repo-url>
+cd gigachat-localhost
 ./bootstrap.sh bootstrap
 ./llm.sh start
 ./llm.sh open
@@ -86,7 +122,7 @@ cd ~/ai/gigachat-localhost
 ./llm.sh health
 ./llm.sh test "Напиши одно предложение о пользе локальных LLM."
 python3 client.py "Сделай короткий ответ по-русски"
-curl --compressed -I http://127.0.0.1:8091/
+curl -I http://127.0.0.1:8091/
 ```
 
 Остановка:
@@ -165,6 +201,7 @@ curl --compressed -I http://127.0.0.1:8091/
 - для разработчиков, которым нужен локальный LLM backend без сложной инфраструктуры
 - для PoC и экспериментов с OpenAI-compatible API
 - для локального чата и анализа текста на macOS Apple Silicon
+- для тех, кому нужна простая инструкция “скачал и запустил локально”
 
 ## Для кого это не лучший выбор
 
@@ -196,6 +233,14 @@ curl --compressed -I http://127.0.0.1:8091/
 - `proxy.py` вручную рендерит prompt в GigaChat-формате
 - proxy задает корректные `stop` markers
 - UI и `chat.completions` получают уже очищенный ответ
+
+## Что увидит пользователь после запуска
+
+После `./llm.sh start` доступны:
+
+- UI: `http://127.0.0.1:8091`
+- API: `http://127.0.0.1:8091/v1`
+- локальная модель без отправки запросов во внешнюю сеть
 
 ## Как проверять UI из CLI
 

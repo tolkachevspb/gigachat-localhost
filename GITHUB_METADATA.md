@@ -2,11 +2,11 @@
 
 ## Short Description
 
-Practical local GigaChat 3 Lightning stack for macOS Apple Silicon with llamafile, browser UI, OpenAI-compatible API, helper scripts, and Russian documentation.
+Practical local GigaChat 3.1 Lightning stack for macOS Apple Silicon with one-command bootstrap, local UI, OpenAI-compatible API, helper scripts, and Russian documentation.
 
 ## About
 
-Local macOS Apple Silicon setup for GigaChat 3 Lightning built around official open-source weights and GGUF, with a simple bootstrap flow, built-in web UI, OpenAI-compatible API, smoke tests, and practical docs for a lightweight `~16 GB RAM` target profile.
+Local macOS Apple Silicon setup for GigaChat 3.1 Lightning built around official open-source weights and GGUF, with a simple clone-and-run bootstrap flow, local proxy UI, OpenAI-compatible API, smoke tests, benchmark notes, and practical docs for a lightweight `~16 GB RAM` target profile.
 
 ## Suggested Topics
 
@@ -28,7 +28,7 @@ Local macOS Apple Silicon setup for GigaChat 3 Lightning built around official o
 - initial public bootstrap for macOS Apple Silicon
 - official GigaChat Lightning GGUF path
 - `Q6_K` baseline profile
-- built-in browser UI and OpenAI-compatible API
+- local proxy UI and OpenAI-compatible API
 
 ### Notes
 

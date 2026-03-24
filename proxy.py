@@ -115,79 +115,97 @@ UI_HTML = """<!doctype html>
   <title>GigaChat Localhost</title>
   <style>
     :root {
-      --bg: #f2efe8;
-      --panel: #fffaf2;
-      --ink: #1c1813;
-      --muted: #6d655b;
-      --line: #d9cfc3;
-      --accent: #1f6a59;
-      --accent-2: #c25f2c;
+      --bg: #0b0b0c;
+      --panel: #111214;
+      --panel-2: #17181b;
+      --ink: #f2f2f3;
+      --muted: #9b9ea6;
+      --line: #26282d;
+      --accent: #ffffff;
+      --user-bg: #1d1f24;
+      --assistant-bg: #141519;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Avenir Next", "Helvetica Neue", sans-serif;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       color: var(--ink);
-      background:
-        radial-gradient(circle at top left, rgba(31,106,89,0.13), transparent 24%),
-        radial-gradient(circle at bottom right, rgba(194,95,44,0.13), transparent 22%),
-        linear-gradient(180deg, #ede7dc, var(--bg));
+      background: var(--bg);
+      min-height: 100vh;
     }
     .wrap {
-      max-width: 1100px;
+      max-width: 980px;
       margin: 0 auto;
-      padding: 24px 18px 40px;
+      padding: 20px 16px 28px;
     }
-    .hero, .chat, .composer {
-      background: rgba(255,250,242,0.9);
+    .panel {
+      background: var(--panel);
       border: 1px solid var(--line);
-      border-radius: 24px;
-      box-shadow: 0 20px 60px rgba(49, 34, 18, 0.1);
-      backdrop-filter: blur(10px);
+      border-radius: 18px;
     }
-    .hero { padding: 24px; margin-bottom: 18px; }
-    .eyebrow {
-      display: inline-block;
-      padding: 6px 10px;
-      border-radius: 999px;
-      background: rgba(31,106,89,0.1);
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: .08em;
-      text-transform: uppercase;
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 0 2px;
     }
-    h1 {
-      margin: 14px 0 8px;
-      font-size: clamp(28px, 5vw, 52px);
-      line-height: .95;
+    .topbar-left {
+      display: grid;
+      gap: 6px;
     }
-    .sub {
+    .title {
       margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 13px;
       color: var(--muted);
-      font-size: 16px;
       line-height: 1.5;
     }
+    .subtitle a {
+      color: var(--ink);
+      text-decoration: none;
+      border-bottom: 1px solid #3a3d45;
+    }
+    .subtitle a:hover {
+      border-bottom-color: #6a6e77;
+    }
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      max-width: 280px;
+      line-height: 1.5;
+      text-align: right;
+    }
     .chat {
-      min-height: 420px;
-      padding: 18px;
+      min-height: 62vh;
+      max-height: 62vh;
+      overflow-y: auto;
+      padding: 12px;
       display: grid;
       gap: 12px;
-      margin-bottom: 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
     }
     .msg {
       padding: 14px 16px;
-      border-radius: 18px;
+      border-radius: 14px;
       white-space: pre-wrap;
       line-height: 1.6;
+      border: 1px solid var(--line);
     }
     .user {
-      background: rgba(194,95,44,0.1);
-      margin-left: 10%;
+      background: var(--user-bg);
+      margin-left: 12%;
     }
     .assistant {
-      background: rgba(31,106,89,0.1);
-      margin-right: 10%;
+      background: var(--assistant-bg);
+      margin-right: 12%;
     }
     .role {
       display: block;
@@ -199,18 +217,23 @@ UI_HTML = """<!doctype html>
       color: var(--muted);
     }
     .composer {
-      padding: 16px;
+      margin-top: 14px;
+      padding: 14px;
     }
     textarea {
       width: 100%;
-      min-height: 120px;
+      min-height: 110px;
       resize: vertical;
       border: 1px solid var(--line);
-      border-radius: 18px;
-      padding: 14px;
+      border-radius: 14px;
+      padding: 14px 16px;
       font: inherit;
-      background: #fffdf8;
+      background: var(--panel-2);
       color: var(--ink);
+      outline: none;
+    }
+    textarea:focus {
+      border-color: #3a3d45;
     }
     .row {
       display: flex;
@@ -220,31 +243,80 @@ UI_HTML = """<!doctype html>
       margin-top: 12px;
       flex-wrap: wrap;
     }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     button {
       border: 0;
       border-radius: 999px;
-      padding: 12px 18px;
-      font: 700 14px/1 "Avenir Next", sans-serif;
+      padding: 12px 16px;
+      font: 600 14px/1 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       cursor: pointer;
+      transition: transform .15s ease, opacity .15s ease, box-shadow .15s ease;
     }
-    .send { background: var(--accent); color: white; }
-    .clear { background: rgba(28,24,19,0.08); color: var(--ink); }
+    button:hover {
+      transform: translateY(-1px);
+    }
+    button:disabled {
+      opacity: .6;
+      cursor: wait;
+      transform: none;
+    }
+    .send {
+      background: #f2f2f3;
+      color: #0b0b0c;
+    }
+    .clear {
+      background: #1e2025;
+      color: var(--ink);
+    }
     .meta { color: var(--muted); font-size: 14px; }
+    .empty {
+      display: grid;
+      place-items: center;
+      min-height: 420px;
+      padding: 32px 18px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty strong {
+      display: block;
+      color: var(--ink);
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+    @media (max-width: 760px) {
+      .chat {
+        max-height: none;
+        min-height: 54vh;
+      }
+      .user,
+      .assistant {
+        margin-left: 0;
+        margin-right: 0;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <section class="hero">
-      <div class="eyebrow">GigaChat Localhost</div>
-      <h1>Локальный чат</h1>
-      <p class="sub">Тонкий local UI поверх собственного chat-proxy для GigaChat. Здесь ответы очищаются от служебных разделителей модели, которые утекали через стандартный chat-serving слой.</p>
-    </section>
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1 class="title">GigaChat Localhost</h1>
+        <p class="subtitle">Модель: GigaChat 3.1 Lightning · <a href="https://gitverse.ru/GigaTeam/gigachat3.1" target="_blank" rel="noreferrer">исходный репозиторий</a></p>
+      </div>
+      <div class="status">Локальный чат<br>Вся обработка идет на этой машине и не отправляется во внешнюю сеть.</div>
+    </div>
+
     <section id="chat" class="chat"></section>
-    <section class="composer">
+
+    <section class="composer panel">
       <textarea id="prompt" placeholder="Введите сообщение..."></textarea>
       <div class="row">
-        <div class="meta">Endpoint: /v1/chat/completions</div>
-        <div>
+        <div class="meta">Cmd/Ctrl + Enter для отправки</div>
+        <div class="actions">
           <button id="clear" class="clear" type="button">Очистить</button>
           <button id="send" class="send" type="button">Отправить</button>
         </div>
@@ -261,10 +333,10 @@ UI_HTML = """<!doctype html>
     function render() {
       chat.innerHTML = '';
       if (!messages.length) {
-        const msg = document.createElement('div');
-        msg.className = 'msg assistant';
-        msg.innerHTML = '<span class="role">assistant</span>Готов к диалогу.';
-        chat.appendChild(msg);
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.innerHTML = '<div><strong>Готов к диалогу</strong>Отправьте первый prompt и начнем локальную сессию.</div>';
+        chat.appendChild(empty);
         return;
       }
       for (const item of messages) {
