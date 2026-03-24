@@ -324,6 +324,12 @@ UI_HTML = """<!doctype html>
 
 
 class Handler(BaseHTTPRequestHandler):
+    def _head_only(self, content_type: str = "text/plain; charset=utf-8", content_length: int = 0, status: int = 200) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(content_length))
+        self.end_headers()
+
     def _send_json(self, payload: dict, status: int = 200) -> None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -364,6 +370,26 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
         self._send_json({"error": "Not found"}, status=404)
+
+    def do_HEAD(self) -> None:
+        if self.path in {"/", "/index.html"}:
+            self._head_only("text/html; charset=utf-8", len(UI_HTML.encode("utf-8")))
+            return
+        if self.path == "/healthz":
+            payload = json.dumps({"status": "ok", "backend": BACKEND_BASE, "model": MODEL_ALIAS}, ensure_ascii=False).encode("utf-8")
+            self._head_only("application/json; charset=utf-8", len(payload))
+            return
+        if self.path == "/v1/models":
+            payload = json.dumps(
+                {
+                    "object": "list",
+                    "data": [{"id": MODEL_ALIAS, "object": "model", "created": int(time.time()), "owned_by": "gigachat-localhost-proxy"}],
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+            self._head_only("application/json; charset=utf-8", len(payload))
+            return
+        self._head_only("application/json; charset=utf-8", 0, status=404)
 
     def do_POST(self) -> None:
         if self.path != "/v1/chat/completions":
