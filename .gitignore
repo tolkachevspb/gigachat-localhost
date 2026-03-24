@@ -4,6 +4,7 @@ config.env
 logs/
 run/
 downloads/
+templates/
 .DS_Store
 __pycache__/
 *.pyc
