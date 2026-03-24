@@ -1,0 +1,10 @@
+bin/llamafile
+models/*.gguf
+config.env
+logs/
+run/
+downloads/
+.DS_Store
+__pycache__/
+*.pyc
+llama.log

@@ -1,0 +1,154 @@
+# GigaChat localhost for macOS Apple Silicon
+
+Практичный локальный проект для запуска `GigaChat 3 Lightning` / `GigaChat3-10B-A1.8B` на macOS Apple Silicon с упором на простой UX и target-профиль `<= 16 GB RAM`.
+
+Локальный open-source стек вокруг официального `GigaChat 3 Lightning`, собранный для сценария:
+
+- `git clone`
+- `./bootstrap.sh bootstrap`
+- `./llm.sh start`
+- открыть браузер и работать локально
+
+Проект опирается на официальный upstream:
+
+- `https://github.com/salute-developers/gigachat3`
+- `https://huggingface.co/ai-sage/GigaChat3-10B-A1.8B-GGUF`
+
+## Why This Repo Exists
+
+Официальные исходники и GGUF уже позволяют локальный запуск модели, но для практического ежедневного использования обычно не хватает:
+
+- простого bootstrap-сценария
+- понятных shell helper-команд
+- базового smoke test
+- русскоязычной документации под macOS Apple Silicon
+- честного baseline-профиля под ограничение памяти
+
+Этот репозиторий решает именно эту задачу.
+
+## At A Glance
+
+| Параметр | Значение |
+| --- | --- |
+| Модель | `GigaChat3-10B-A1.8B` |
+| Квант по умолчанию | `Q6_K` |
+| Runtime | `llamafile v0.10.0` |
+| Платформа | `macOS Apple Silicon` |
+| UI | встроенный web UI `llamafile` |
+| API | OpenAI-compatible `/v1` |
+| Целевой профиль | практичный локальный режим около `16 GB RAM` |
+
+## Текущий статус
+
+Техническая разведка уже дала рабочий результат.
+
+Что подтверждено на практике:
+
+- официальный `GGUF` реально стартует локально
+- `llamafile v0.10.0` умеет загрузить модель на Apple Silicon через Metal
+- OpenAI-compatible API отвечает
+- `chat.completions` работает
+- для стабильного старта нужен обход встроенного `chat_template` из GGUF:
+  - `--no-jinja --chat-template gigachat`
+
+## Текущая рабочая конфигурация разведки
+
+- runtime: `llamafile v0.10.0`
+- модель: `GigaChat3-10B-A1.8B-q6_k.gguf`
+- профиль: `Q6_K`
+- стартовый контекст: `4096`
+- режим запуска: `--no-jinja --chat-template gigachat`
+- порт разведки: `8091`
+
+## Что умеет проект уже сейчас
+
+- поднимать локальную модель через `llamafile`
+- отдавать OpenAI-compatible API
+- использовать встроенный web UI `llamafile`
+- выполнять shell smoke test
+- принимать запросы из Python-клиента
+
+## Быстрый старт
+
+```bash
+cd ~/ai/gigachat-localhost
+./bootstrap.sh bootstrap
+./llm.sh start
+./llm.sh open
+```
+
+Проверка:
+
+```bash
+./llm.sh health
+./llm.sh test "Напиши одно предложение о пользе локальных LLM."
+python3 client.py "Сделай короткий ответ по-русски"
+```
+
+Остановка:
+
+```bash
+./llm.sh stop
+```
+
+## Структура проекта
+
+- `bootstrap.sh` — скачивание `llamafile` и стартовой модели
+- `download-model.sh` — загрузка `Q6_K` или `Q8_0`
+- `start.sh` / `stop.sh` — запуск и остановка сервера
+- `healthcheck.sh` — проверка `/v1/models`
+- `prompt-test.sh` — тестовый запрос к `/v1/chat/completions`
+- `llm.sh` — основной helper
+- `client.py` — минимальный Python-клиент
+- `CONFIG.md` — пояснение параметров запуска
+- `FEASIBILITY.md` — техническая оценка
+- `SMOKE_TEST_RESULT.md` — зафиксированный результат smoke test
+- `PROJECT_OVERVIEW.html` — обзор проекта
+- `CHEATSHEET.html` — короткая HTML-шпаргалка
+
+## Практические сценарии
+
+- локальный чат в браузере без облака
+- локальный backend для OpenAI-compatible PoC
+- анализ и суммаризация текста на русском и английском
+- проверка интеграций агентов на небольшой локальной модели
+- privacy-friendly fallback для внутренних экспериментов
+
+## Для кого это
+
+- для разработчиков, которым нужен локальный LLM backend без сложной инфраструктуры
+- для PoC и экспериментов с OpenAI-compatible API
+- для локального чата и анализа текста на macOS Apple Silicon
+
+## Для кого это не лучший выбор
+
+- для production-кластера
+- для тяжелых многопользовательских нагрузок
+- для агрессивных контекстов и memory-heavy агентных пайплайнов без отдельной настройки
+
+## Ограничения
+
+- target `16 GB RAM` здесь инженерный и реалистичный, но не гарантирует комфорт на больших контекстах
+- основной безопасный профиль сейчас: `Q6_K + ctx 4096`
+- для надежного старта нужен override chat template:
+  - `--no-jinja --chat-template gigachat`
+- `Q8_0` не стоит считать дефолтом под 16 ГБ без дополнительной проверки
+
+## Почему это важно
+
+Это уже не просто гипотеза совместимости. На текущем этапе подтверждено, что под новый проект существует жизнеспособный локальный путь без Docker, без k8s и без тяжелой инфраструктуры.
+
+## Что дальше
+
+Следующий этап:
+
+- проверить несколько профилей памяти для target `16 GB`
+- решить, достаточно ли встроенного web UI `llamafile`
+- затем вынести проект в отдельный GitHub-репозиторий
+
+## Документы
+
+- `FEASIBILITY.md` — техническая оценка и риски
+- `RECON_STATUS.md` — краткий статус разведки
+- `CONFIG.md` — параметры запуска и память
+- `GITHUB_METADATA.md` — готовые поля для GitHub About/Topics

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GigaChat Localhost Cheatsheet</title>
+  <style>
+    :root {
+      --bg: #f4efe6;
+      --paper: #fffaf2;
+      --ink: #1e1a16;
+      --muted: #6b6157;
+      --line: #d8cbbb;
+      --accent: #b44f2b;
+      --accent-2: #1d6a61;
+      --shadow: 0 24px 80px rgba(49, 34, 18, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Iowan Old Style", "Palatino Linotype", serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(180,79,43,0.14), transparent 26%),
+        radial-gradient(circle at bottom right, rgba(29,106,97,0.14), transparent 24%),
+        linear-gradient(180deg, #efe6d9, var(--bg));
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 48px 20px 72px;
+    }
+    .hero, .card {
+      background: rgba(255,250,242,0.92);
+      border: 1px solid rgba(216,203,187,0.9);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+    .hero { padding: 36px; margin-bottom: 24px; }
+    .eyebrow {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(180,79,43,0.1);
+      color: var(--accent);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      font: 700 12px/1.2 "Avenir Next", sans-serif;
+    }
+    h1 {
+      margin: 18px 0 12px;
+      font-size: clamp(36px, 7vw, 72px);
+      line-height: .95;
+    }
+    p.lead {
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 20px;
+      line-height: 1.5;
+      margin: 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+    .card { padding: 24px; }
+    h2 {
+      margin: 0 0 14px;
+      font: 700 22px/1.1 "Avenir Next", sans-serif;
+    }
+    ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    pre {
+      margin: 14px 0 0;
+      padding: 16px;
+      border-radius: 18px;
+      background: #201914;
+      color: #f6eadf;
+      overflow-x: auto;
+      font: 14px/1.6 "SFMono-Regular", "Menlo", monospace;
+    }
+    .note {
+      margin-top: 22px;
+      padding: 16px 18px;
+      border-left: 4px solid var(--accent-2);
+      background: rgba(29,106,97,0.08);
+      border-radius: 14px;
+      color: #244640;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="eyebrow">GigaChat Localhost</div>
+      <h1>Короткая шпаргалка</h1>
+      <p class="lead">Минимальный набор команд, чтобы поднять локальный GigaChat на macOS Apple Silicon, открыть UI и проверить OpenAI-compatible API.</p>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Быстрый старт</h2>
+        <pre>cd ~/ai/gigachat-localhost
+./bootstrap.sh bootstrap
+./llm.sh start
+./llm.sh open</pre>
+      </article>
+
+      <article class="card">
+        <h2>Проверка</h2>
+        <pre>./llm.sh status
+./llm.sh health
+./llm.sh test "Напиши одно предложение о локальных LLM."</pre>
+      </article>
+
+      <article class="card">
+        <h2>Остановка</h2>
+        <pre>./llm.sh stop</pre>
+      </article>
+
+      <article class="card">
+        <h2>Ссылки</h2>
+        <pre>UI  → http://127.0.0.1:8091
+API → http://127.0.0.1:8091/v1</pre>
+      </article>
+
+      <article class="card">
+        <h2>Python-клиент</h2>
+        <pre>python3 client.py "Сделай короткий ответ по-русски"</pre>
+      </article>
+
+      <article class="card">
+        <h2>Логи</h2>
+        <pre>./llm.sh logs</pre>
+      </article>
+    </section>
+
+    <div class="note">
+      Базовый устойчивый профиль сейчас: <strong>Q6_K + ctx 4096 + --no-jinja --chat-template gigachat</strong>.
+    </div>
+  </div>
+</body>
+</html>
