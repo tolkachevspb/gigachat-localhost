@@ -29,6 +29,8 @@
 - для стабильного запуска нужен template override:
   - `--no-jinja --chat-template gigachat`
 - проектовый flow `start -> healthcheck -> prompt-test -> stop` проходит успешно
+- user-facing chat layer переведен на local proxy поверх `/v1/completions`
+- проблемные ответы с утечкой служебных токенов через proxy больше не воспроизводятся
 
 ## Следующий критический шаг
 

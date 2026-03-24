@@ -8,6 +8,8 @@
 - контекст: `4096`
 - parallel: `1`
 - GPU offload: `all`
+- backend port: `8092`
+- proxy/UI port: `8091`
 - cache:
   - `K = q8_0`
   - `V = q8_0`
@@ -37,6 +39,7 @@
 - `CONT_BATCHING` — continuous batching
 - `CACHE_TYPE_K` / `CACHE_TYPE_V` — тип KV cache
 - `JINJA` / `CHAT_TEMPLATE` — способ рендеринга chat template
+- `BACKEND_PORT` — внутренний порт backend `llamafile`
 
 ## Когда уменьшать нагрузку
 
@@ -62,6 +65,21 @@
 - устраивает больший memory footprint
 
 Но для target-профиля `16 GB` это не лучший стартовый выбор.
+
+## Почему пользовательский слой идет через proxy
+
+На практике выяснилось, что сырой `chat.completions` режим `llamafile` для этого GGUF не дает хорошего UX:
+
+- в ответ могут протекать служебные токены
+- короткие реплики могут уходить в неудачное продолжение
+
+Поэтому пользовательский слой в проекте устроен так:
+
+- `llamafile` работает как backend-инференс
+- `proxy.py` ходит в `/v1/completions`
+- proxy вручную формирует prompt
+- proxy задает `stop = ["<|message_sep|>", "</s>"]`
+- proxy очищает ответ и отдает уже нормальный `chat.completions`
 
 ## Почему отключен jinja
 

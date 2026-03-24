@@ -5,17 +5,22 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
-if [[ ! -f "run/llamafile.pid" ]]; then
-  echo "PID-файл не найден. Похоже, сервер не запущен."
-  exit 0
-fi
+stopped=0
 
-pid="$(cat run/llamafile.pid)"
+for pid_file in run/proxy.pid run/backend.pid run/llamafile.pid; do
+  if [[ -f "${pid_file}" ]]; then
+    pid="$(cat "${pid_file}")"
+    if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
+      kill "${pid}" 2>/dev/null || true
+      stopped=1
+    fi
+    rm -f "${pid_file}"
+  fi
+done
 
-if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
-  kill "${pid}"
+if [[ "${stopped}" == "1" ]]; then
   sleep 1
+  echo "Сервер остановлен."
+else
+  echo "PID-файлы не найдены. Похоже, сервер не запущен."
 fi
-
-rm -f run/llamafile.pid
-echo "Сервер остановлен."

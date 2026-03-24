@@ -28,10 +28,16 @@ case "${cmd}" in
     ./healthcheck.sh
     ;;
   status)
-    if [[ -f "run/llamafile.pid" ]]; then
-      pid="$(cat run/llamafile.pid)"
+    if [[ -f "run/proxy.pid" ]]; then
+      pid="$(cat run/proxy.pid)"
       if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
-        echo "Запущен: PID ${pid}"
+        echo "Proxy запущен: PID ${pid}"
+        if [[ -f "run/backend.pid" ]]; then
+          backend_pid="$(cat run/backend.pid)"
+          if [[ -n "${backend_pid}" ]] && kill -0 "${backend_pid}" 2>/dev/null; then
+            echo "Backend запущен: PID ${backend_pid}"
+          fi
+        fi
         echo "UI: http://${HOST}:${PORT}"
         echo "API: http://${HOST}:${PORT}/v1"
         exit 0
@@ -54,7 +60,11 @@ case "${cmd}" in
     echo "http://${HOST}:${PORT}/v1"
     ;;
   logs)
-    tail -n 50 logs/llamafile.log
+    echo "--- proxy.log ---"
+    tail -n 30 logs/proxy.log 2>/dev/null || true
+    echo
+    echo "--- backend.log ---"
+    tail -n 30 logs/backend.log 2>/dev/null || true
     ;;
   *)
     cat <<'EOF'

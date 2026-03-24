@@ -50,6 +50,8 @@
 - `chat.completions` работает
 - для стабильного старта нужен обход встроенного `chat_template` из GGUF:
   - `--no-jinja --chat-template gigachat`
+- сырой `llamafile` chat-serving для этой модели течет служебными токенами
+- рабочий пользовательский режим обеспечивается через local proxy поверх `/v1/completions`
 
 ## Текущая рабочая конфигурация разведки
 
@@ -62,9 +64,9 @@
 
 ## Что умеет проект уже сейчас
 
-- поднимать локальную модель через `llamafile`
-- отдавать OpenAI-compatible API
-- использовать встроенный web UI `llamafile`
+- поднимать локальную модель через `llamafile` как backend
+- отдавать очищенный OpenAI-compatible chat API через local proxy
+- использовать собственный browser UI без утечки служебных токенов
 - выполнять shell smoke test
 - принимать запросы из Python-клиента
 
@@ -96,9 +98,10 @@ curl --compressed -I http://127.0.0.1:8091/
 
 - `bootstrap.sh` — скачивание `llamafile` и стартовой модели
 - `download-model.sh` — загрузка `Q6_K` или `Q8_0`
-- `start.sh` / `stop.sh` — запуск и остановка сервера
-- `healthcheck.sh` — проверка `/v1/models`
-- `prompt-test.sh` — тестовый запрос к `/v1/chat/completions`
+- `start.sh` / `stop.sh` — запуск и остановка backend + proxy
+- `proxy.py` — local chat proxy и web UI
+- `healthcheck.sh` — проверка `/v1/models` и `/healthz`
+- `prompt-test.sh` — тестовый запрос к proxy `/v1/chat/completions`
 - `llm.sh` — основной helper
 - `client.py` — минимальный Python-клиент
 - `CONFIG.md` — пояснение параметров запуска
@@ -134,13 +137,30 @@ curl --compressed -I http://127.0.0.1:8091/
 - для надежного старта нужен override chat template:
   - `--no-jinja --chat-template gigachat`
 - `Q8_0` не стоит считать дефолтом под 16 ГБ без дополнительной проверки
+- прямой chat mode `llamafile` для этой модели не подходит как user-facing интерфейс без дополнительного слоя обработки
+
+## Почему нужен proxy
+
+Для `GigaChat3-10B-A1.8B` выяснилось, что сырой `llamafile` chat-serving слой для этого GGUF:
+
+- может отдавать служебные токены вроде `<|message_sep|>`
+- может некорректно продолжать ответ на коротких репликах вроде `повтори`
+
+При этом сама модель и backend-инференс работают нормально.
+
+Рабочий путь в этом проекте:
+
+- `llamafile` используется как backend через `/v1/completions`
+- `proxy.py` вручную рендерит prompt в GigaChat-формате
+- proxy задает корректные `stop` markers
+- UI и `chat.completions` получают уже очищенный ответ
 
 ## Как проверять UI из CLI
 
-Встроенный web UI `llamafile` отдает HTML в `gzip`, поэтому для скриптовой проверки удобнее использовать:
+Пользовательский UI проекта можно проверять так:
 
 ```bash
-curl --compressed -I http://127.0.0.1:8091/
+curl -I http://127.0.0.1:8091/
 ```
 
 Для обычного использования UI открывается в браузере через:

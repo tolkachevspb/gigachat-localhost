@@ -23,13 +23,9 @@ if [[ ! -f "${MODEL_FILE}" ]]; then
   exit 1
 fi
 
-if [[ -f "run/llamafile.pid" ]]; then
-  pid="$(cat run/llamafile.pid)"
-  if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
-    echo "Сервер уже запущен: PID ${pid}"
-    echo "UI/API: http://${HOST}:${PORT}"
-    exit 0
-  fi
+if [[ ! -f "proxy.py" ]]; then
+  echo "Не найден proxy.py"
+  exit 1
 fi
 
 jinja_flag="--jinja"
@@ -42,7 +38,7 @@ cmd=(
   --server
   -m "${MODEL_FILE}"
   --host "${HOST}"
-  --port "${PORT}"
+  --port "${BACKEND_PORT:-8092}"
   --alias "${MODEL_ALIAS}"
   -c "${CTX_SIZE}"
   -t "${THREADS}"
@@ -70,18 +66,49 @@ if [[ -n "${EXTRA_ARGS:-}" ]]; then
   cmd+=(${EXTRA_ARGS})
 fi
 
-nohup "${cmd[@]}" </dev/null > logs/llamafile.log 2>&1 &
+if [[ -f "run/backend.pid" ]]; then
+  pid="$(cat run/backend.pid)"
+  if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
+    echo "Backend уже запущен: PID ${pid}"
+  else
+    rm -f run/backend.pid
+  fi
+fi
 
-echo $! > run/llamafile.pid
-disown "$(cat run/llamafile.pid)" 2>/dev/null || true
-sleep 2
+if [[ -f "run/proxy.pid" ]]; then
+  pid="$(cat run/proxy.pid)"
+  if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
+    echo "Proxy уже запущен: PID ${pid}"
+    echo "UI/API: http://${HOST}:${PORT}"
+    exit 0
+  else
+    rm -f run/proxy.pid
+  fi
+fi
 
-pid="$(cat run/llamafile.pid)"
-if ! kill -0 "${pid}" 2>/dev/null; then
-  echo "Старт не удался. Смотрите logs/llamafile.log"
+nohup "${cmd[@]}" </dev/null > logs/backend.log 2>&1 &
+echo $! > run/backend.pid
+disown "$(cat run/backend.pid)" 2>/dev/null || true
+sleep 3
+
+backend_pid="$(cat run/backend.pid)"
+if ! kill -0 "${backend_pid}" 2>/dev/null; then
+  echo "Backend не стартовал. Смотрите logs/backend.log"
+  exit 1
+fi
+
+nohup python3 ./proxy.py </dev/null > logs/proxy.log 2>&1 &
+echo $! > run/proxy.pid
+disown "$(cat run/proxy.pid)" 2>/dev/null || true
+sleep 1
+
+proxy_pid="$(cat run/proxy.pid)"
+if ! kill -0 "${proxy_pid}" 2>/dev/null; then
+  echo "Proxy не стартовал. Смотрите logs/proxy.log"
   exit 1
 fi
 
 echo "Старт выполнен."
-echo "PID: ${pid}"
+echo "Backend PID: ${backend_pid}"
+echo "Proxy PID: ${proxy_pid}"
 echo "UI/API: http://${HOST}:${PORT}"

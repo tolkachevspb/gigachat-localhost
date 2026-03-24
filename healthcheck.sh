@@ -14,3 +14,6 @@ source ./config.env
 echo "Проверка /v1/models ..."
 curl -s "http://${HOST}:${PORT}/v1/models"
 echo
+echo "Проверка /healthz ..."
+curl -s "http://${HOST}:${PORT}/healthz"
+echo
