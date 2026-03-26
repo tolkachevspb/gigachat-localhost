@@ -5,16 +5,19 @@ import os
 import re
 import sys
 import time
+import uuid
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-DEVELOPER_SYSTEM = """You are a helpful assistant.
-- Follow system and user instructions.
-- Reply in the user's language when possible.
-- Be concise unless the user asks for detail.
-- Do not output internal role separators or service tokens."""
+DEVELOPER_SYSTEM = """Ты полезный помощник.
+- Следуй системным и пользовательским инструкциям.
+- Отвечай на языке пользователя.
+- Если пользователь пишет по-русски, отвечай по-русски.
+- Будь кратким, если пользователь не просит развернутый ответ.
+- Не выводи служебные разделители ролей и внутренние токены.
+- Если запрос сформулирован слишком абстрактно, сначала постарайся интерпретировать его разумно, а не уходить в шаблонный отказ."""
 
 
 def load_config(path: str) -> dict:
@@ -105,6 +108,24 @@ def backend_completion(prompt: str, temperature: float, max_tokens: int) -> tupl
     finish_reason = choice.get("finish_reason", "stop")
     usage = body.get("usage", {})
     return text, finish_reason, usage
+
+
+def backend_completion_stream(prompt: str, temperature: float, max_tokens: int):
+    payload = {
+        "model": MODEL_ALIAS,
+        "prompt": prompt,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "stop": ["<|message_sep|>", "</s>"],
+        "stream": True,
+    }
+    request = urllib.request.Request(
+        f"{BACKEND_BASE}/v1/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    return urllib.request.urlopen(request, timeout=300)
 
 
 UI_HTML = """<!doctype html>
@@ -268,11 +289,65 @@ UI_HTML = """<!doctype html>
       background: #f2f2f3;
       color: #0b0b0c;
     }
+    .send.streaming {
+      opacity: .8;
+    }
     .clear {
       background: #1e2025;
       color: var(--ink);
     }
     .meta { color: var(--muted); font-size: 14px; }
+    .stream-status {
+      display: none;
+      color: var(--muted);
+      font-size: 14px;
+      align-items: center;
+      gap: 8px;
+    }
+    .stream-status.active {
+      display: inline-flex;
+    }
+    .stream-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f2f2f3;
+      opacity: .85;
+      animation: pulse 1s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.8); opacity: .45; }
+      50% { transform: scale(1); opacity: 1; }
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    label.control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .control-note {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    select {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      background: var(--panel-2);
+      color: var(--ink);
+      font: inherit;
+      outline: none;
+    }
+    select:focus {
+      border-color: #3a3d45;
+    }
     .empty {
       display: grid;
       place-items: center;
@@ -315,7 +390,25 @@ UI_HTML = """<!doctype html>
     <section class="composer panel">
       <textarea id="prompt" placeholder="Введите сообщение..."></textarea>
       <div class="row">
-        <div class="meta">Cmd/Ctrl + Enter для отправки</div>
+        <div class="controls">
+          <div id="streamStatus" class="stream-status">
+            <span class="stream-dot"></span>
+            <span>Генерация...</span>
+          </div>
+          <label class="control" for="maxTokens">
+            Max tokens
+            <select id="maxTokens">
+              <option value="256">256</option>
+              <option value="512">512</option>
+              <option value="768" selected>768</option>
+              <option value="1200">1200</option>
+              <option value="1600">1600</option>
+              <option value="2400">2400</option>
+              <option value="3200">3200</option>
+            </select>
+          </label>
+          <div class="control-note">Предел зависит от контекста модели.</div>
+        </div>
         <div class="actions">
           <button id="clear" class="clear" type="button">Очистить</button>
           <button id="send" class="send" type="button">Отправить</button>
@@ -326,9 +419,20 @@ UI_HTML = """<!doctype html>
   <script>
     const chat = document.getElementById('chat');
     const promptEl = document.getElementById('prompt');
+    const maxTokensEl = document.getElementById('maxTokens');
+    const streamStatusEl = document.getElementById('streamStatus');
     const sendBtn = document.getElementById('send');
     const clearBtn = document.getElementById('clear');
+    const maxTokensStorageKey = 'gigachat-localhost-max-tokens';
     let messages = [];
+
+    const savedMaxTokens = localStorage.getItem(maxTokensStorageKey);
+    if (savedMaxTokens) {
+      const optionExists = Array.from(maxTokensEl.options).some(option => option.value === savedMaxTokens);
+      if (optionExists) {
+        maxTokensEl.value = savedMaxTokens;
+      }
+    }
 
     function render() {
       chat.innerHTML = '';
@@ -345,7 +449,41 @@ UI_HTML = """<!doctype html>
         box.innerHTML = `<span class="role">${item.role}</span>${item.content.replace(/</g, '&lt;')}`;
         chat.appendChild(box);
       }
-      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    async function readStreamingResponse(response, assistantIndex) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const parts = buffer.split('\\n\\n');
+        buffer = parts.pop() || '';
+
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') {
+            return;
+          }
+
+          try {
+            const data = JSON.parse(payload);
+            const delta = data.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              messages[assistantIndex].content += delta;
+              render();
+            }
+          } catch (_) {
+          }
+        }
+      }
     }
 
     async function send() {
@@ -353,38 +491,51 @@ UI_HTML = """<!doctype html>
       if (!text) return;
       promptEl.value = '';
       messages.push({ role: 'user', content: text });
+      const requestMessages = messages.slice();
+      messages.push({ role: 'assistant', content: '' });
+      const assistantIndex = messages.length - 1;
       render();
       sendBtn.disabled = true;
+      sendBtn.classList.add('streaming');
+      streamStatusEl.classList.add('active');
       try {
         const response = await fetch('/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model: '__MODEL_ALIAS__',
-            messages,
+            messages: requestMessages,
             temperature: 0.2,
-            max_tokens: 240
+            max_tokens: Number(maxTokensEl.value || 768),
+            stream: true
           })
         });
-        const data = await response.json();
-        const content = data.choices?.[0]?.message?.content || '(пустой ответ)';
-        messages.push({ role: 'assistant', content });
-        render();
+        await readStreamingResponse(response, assistantIndex);
+        if (!messages[assistantIndex].content) {
+          messages[assistantIndex].content = '(пустой ответ)';
+          render();
+        }
       } catch (error) {
-        messages.push({ role: 'assistant', content: 'Ошибка запроса: ' + error.message });
+        messages[assistantIndex].content = 'Ошибка запроса: ' + error.message;
         render();
       } finally {
         sendBtn.disabled = false;
+        sendBtn.classList.remove('streaming');
+        streamStatusEl.classList.remove('active');
       }
     }
 
     sendBtn.addEventListener('click', send);
+    maxTokensEl.addEventListener('change', () => {
+      localStorage.setItem(maxTokensStorageKey, maxTokensEl.value);
+    });
     clearBtn.addEventListener('click', () => {
       messages = [];
       render();
     });
     promptEl.addEventListener('keydown', (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
         send();
       }
     });
@@ -417,6 +568,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def _send_sse_headers(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "keep-alive")
+        self.end_headers()
+
+    def _write_sse(self, payload) -> None:
+        if isinstance(payload, str):
+            data = payload
+        else:
+            data = json.dumps(payload, ensure_ascii=False)
+        self.wfile.write(f"data: {data}\n\n".encode("utf-8"))
+        self.wfile.flush()
 
     def do_GET(self) -> None:
         if self.path in {"/", "/index.html"}:
@@ -482,7 +648,88 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         temperature = float(body.get("temperature", 0.2))
-        max_tokens = int(body.get("max_tokens", 256))
+        max_tokens = int(body.get("max_tokens", 768))
+        stream = bool(body.get("stream", False))
+
+        if stream:
+            try:
+                prompt = render_prompt(messages)
+                with backend_completion_stream(prompt, temperature, max_tokens) as response:
+                    self._send_sse_headers()
+                    raw_accum = ""
+                    clean_accum = ""
+                    chunk_id = f"chatcmpl-proxy-{uuid.uuid4().hex[:12]}"
+
+                    for raw_line in response:
+                        line = raw_line.decode("utf-8", errors="ignore").strip()
+                        if not line.startswith("data:"):
+                            continue
+                        payload = line[5:].strip()
+                        if payload == "[DONE]":
+                            self._write_sse("[DONE]")
+                            return
+                        try:
+                            data = json.loads(payload)
+                        except json.JSONDecodeError:
+                            continue
+
+                        choice = data.get("choices", [{}])[0]
+                        text_piece = choice.get("text", "")
+                        finish_reason = choice.get("finish_reason")
+                        usage = data.get("usage", {})
+
+                        raw_accum += text_piece
+                        cleaned = clean_text(raw_accum)
+                        delta = ""
+                        if cleaned.startswith(clean_accum):
+                            delta = cleaned[len(clean_accum):]
+                        elif cleaned != clean_accum:
+                            delta = cleaned
+                        clean_accum = cleaned
+
+                        if delta:
+                            chunk = {
+                                "id": chunk_id,
+                                "object": "chat.completion.chunk",
+                                "created": int(time.time()),
+                                "model": MODEL_ALIAS,
+                                "choices": [
+                                    {
+                                        "index": 0,
+                                        "delta": {
+                                            "role": "assistant",
+                                            "content": delta,
+                                        },
+                                        "finish_reason": None,
+                                    }
+                                ],
+                            }
+                            self._write_sse(chunk)
+
+                        if finish_reason is not None:
+                            chunk = {
+                                "id": chunk_id,
+                                "object": "chat.completion.chunk",
+                                "created": int(time.time()),
+                                "model": MODEL_ALIAS,
+                                "choices": [
+                                    {
+                                        "index": 0,
+                                        "delta": {},
+                                        "finish_reason": "stop" if finish_reason == "stop" else finish_reason,
+                                    }
+                                ],
+                                "usage": usage,
+                            }
+                            self._write_sse(chunk)
+                            self._write_sse("[DONE]")
+                            return
+            except urllib.error.URLError as exc:
+                self._send_json({"error": f"Backend unavailable: {exc}"}, status=502)
+                return
+            except Exception as exc:
+                self._send_json({"error": f"Proxy failure: {exc}"}, status=500)
+                return
 
         try:
             prompt = render_prompt(messages)

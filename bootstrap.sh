@@ -19,6 +19,20 @@ for cmd in curl python3 uname; do
   require_cmd "${cmd}"
 done
 
+os_name="$(uname -s)"
+arch_name="$(uname -m)"
+
+if [[ "${os_name}" != "Darwin" ]]; then
+  echo "Этот проект поддерживает только macOS."
+  exit 1
+fi
+
+if [[ "${arch_name}" != "arm64" ]]; then
+  echo "Этот проект рассчитан на Apple Silicon (arm64)."
+  echo "Текущая архитектура: ${arch_name}"
+  exit 1
+fi
+
 mkdir -p "${PROJECT_DIR}/bin" "${PROJECT_DIR}/models" "${PROJECT_DIR}/logs" "${PROJECT_DIR}/run" "${PROJECT_DIR}/downloads"
 
 if [[ ! -f "${PROJECT_DIR}/config.env" ]]; then
